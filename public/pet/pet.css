@@ -84,22 +84,16 @@ body.browser-preview.egg-playing .controls button:not(#pause){display:none}
 .controls{width:min(326px,96vw);flex-wrap:wrap;justify-content:center}.invitation-ball{bottom:86px}
 
 .controls[hidden]{display:none}
-body.native-pet .controls:not([hidden]){
- bottom:auto;height:39px;flex-wrap:nowrap;opacity:1;z-index:9
-}
-body.native-pet .controls #drag{display:none}
-body.native-pet.following .controls:not([hidden]){display:flex;width:40px}
-body.native-pet.following .controls button:not(#follow){display:none}
 body.native-pet:not(.following) #creature{bottom:24px}
 body.native-pet:not(.following) .invitation-ball{bottom:43px}
 body.native-pet.snack-mode:not(.following) #creature{
  left:50%;top:auto;bottom:38px;width:160px;height:110px;transform:translateX(-50%);
 }
 body.native-pet.snack-mode #visitor{
- left:calc(50% + 112px);top:auto;bottom:38px;transform:translateX(-50%);
+ left:calc(50% + 112px * var(--snack-side, 1));top:auto;bottom:38px;transform:translateX(-50%);
 }
 body.native-pet.snack-mode #shared-snack{
- left:calc(50% + 56px);top:auto;bottom:43px;transform:translateX(-50%);
+ left:calc(50% + 56px * var(--snack-side, 1));top:auto;bottom:43px;transform:translateX(-50%);
 }
 #creature[data-stay-motion="peek"] #shell{animation:stay-peek 1.3s ease-in-out}
 #creature[data-stay-motion="blink"] #shell{animation:stay-blink .6s ease-in-out}
@@ -128,4 +122,26 @@ body[data-paused="true"] #shell,body[data-paused="true"] #feeling *{animation-pl
 #egg-stage[data-fortune]>svg{display:block;width:min(100%,400px);height:100%;margin:auto}
 .browser-preview #egg-stage[data-fortune]{top:auto;bottom:76px;height:min(240px,calc(100% - 78px))}
 #fortune-result{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none}
-body.native-pet:not(.following) .controls button{width:22px;min-width:22px;padding:2px}
+
+body.native-pet:not(.following):not(.snack-mode) #creature {
+ width: calc(260px * var(--pet-scale, 1));
+ height: calc(190px * var(--pet-scale, 1));
+}
+#pet-menu, #resize-pet {
+ position: absolute;
+ z-index: 10;
+ width: 36px;
+ height: 36px;
+ padding: 0;
+ display: grid;
+ place-items: center;
+ border: 1px solid #c7cbb6;
+ border-radius: 50%;
+ background: #fbfcf1;
+ color: #3f4e38;
+ font: 600 22px/1 system-ui,sans-serif;
+ box-shadow: 0 2px 5px #343c3026;
+}
+#pet-menu[hidden], #resize-pet[hidden], .egg-playing #pet-menu, .egg-playing #resize-pet { display: none; }
+#pet-menu:hover, #resize-pet:hover { background: #e6edda; }
+#resize-pet { width: 32px; height: 32px; cursor: nesw-resize; }

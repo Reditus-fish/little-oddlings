@@ -9,7 +9,7 @@ import {installCreatureCursor} from './cursor.js';
 import {cartoonCreatureSVG} from '../cartoon.js';
 import {createState,act,advance,validState,migrateState,PERSONALITIES,snackFriends} from '../core/game.js';
 import {createVoice} from './voice.js';
-const native=window.webkit?.messageHandlers?.pet;
+const native=window.oddlingsDesktop??window.webkit?.messageHandlers?.pet;
 const $=id=>document.getElementById(id),voice=createVoice(),reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let state=createState(),motion='crawl',frameKey='',lastSound=0,saveReady=!native;
 let dragging=false,pin=true,paused=false,nativeVisible=true,following=false,followMoving=false,pending=[];
@@ -20,6 +20,7 @@ let reaction='',reactionUntil=0,startleUntil=0,parked=false;
 let idleSince=performance.now(), idlePose=createStayIdle(idleSince), touchPose=null;
 const creatureButton=$('creature');
 const controls=document.querySelector('.controls');
+const petMenu=$('pet-menu'), resizeHandle=$('resize-pet');
 const staying=()=>!following&&!cursorSkin?.enabled;
 if(native)document.body.classList.add('native-pet');
 function resetStay(now=performance.now()){
@@ -29,6 +30,7 @@ function resetStay(now=performance.now()){
 const feeling=$('feeling'),eggStage=$('egg-stage');
 const fizzySnackSVG=snackSVG.replace('</svg>',`<g class="fizzy-bead">${FIZZY_BEAD}</g></svg>`);
 let egg=null,suppressSnackUntil=0;
+let visibleInsets={top:0,right:0,bottom:0,left:0};
 const eggSeen=kind=>Array.isArray(state.desktopEggs)&&state.desktopEggs.includes(kind);
 const canPlayEgg=()=>!egg&&saveReady&&!paused&&!following&&nativeVisible&&!document.hidden&&!dragging;
 function markEgg(kind){
@@ -47,12 +49,12 @@ function playEgg(kind,visibleArea){
   post('artwork',{following});
  }
  let scene,paint;
+ if(native){
+  const insets={...visibleInsets,...visibleArea};
+  for(const [side,value] of Object.entries(insets))eggStage.style.setProperty(side,`${value}px`);
+ }
  if(kind==='fortune'){
   eggStage.dataset.fortune='';
-  if(visibleArea){
-   eggStage.style.top=`${visibleArea.top}px`;
-   eggStage.style.bottom=`${visibleArea.bottom}px`;
-  }
   const pet=selected();
   scene=drawFortune({...pet,color:PERSONALITIES.find(friend=>friend.id===pet.id).color},reduced.matches);
   paint=mountFortune(eggStage,scene);
@@ -70,8 +72,7 @@ function endEgg(completed=false){
  egg=null;
  eggStage.hidden=true;eggStage.replaceChildren();
  delete eggStage.dataset.fortune;
- eggStage.style.removeProperty('top');
- eggStage.style.removeProperty('bottom');
+ for(const side of ['top','right','bottom','left'])eggStage.style.removeProperty(side);
  $('fortune-result').textContent='';
  document.body.classList.remove('egg-playing');
  idleSince=performance.now();
@@ -94,11 +95,39 @@ function renderEgg(now){
 }
 const KEY='oddlings-desktop-v1';
 const post=(type,extra={})=>native?.postMessage({type,...extra});
+let quietDesk=Boolean(native), clickThrough=false;
 let artworkKey='';
+let petScale=1, resizeGesture=null, resizeDirections=null;
+let pointerRegionsKey='';
+function reportPointerRegions(){
+ const regions=[resizeHandle, invitation.ball].filter(element=>!element.hidden && !egg).map(element=>{
+  const {left,top,width,height}=element.getBoundingClientRect();
+  return {x:Math.round(left),y:Math.round(top),width:Math.ceil(width),height:Math.ceil(height)};
+ });
+ const captured=Boolean(dragPoint || resizeGesture || snackToy.active);
+ const keyboard=document.hasFocus() && [creatureButton,petMenu,resizeHandle].some(element=>element.matches(':focus-visible'));
+ const key=JSON.stringify({regions,captured,keyboard});
+ if(key===pointerRegionsKey)return;
+ pointerRegionsKey=key;
+ post('pointer-regions',{regions,captured,keyboard});
+}
+function setResizeMode(directions){
+ resizeDirections=directions;
+ resizeHandle.hidden=!directions;
+ if(directions){
+  if(egg)endEgg();
+  artworkKey='';
+  render();
+  resizeHandle.focus({preventScroll:true});
+ }else if(document.activeElement===resizeHandle){
+  creatureButton.focus({preventScroll:true});
+ }
+ reportPointerRegions();
+}
 function reportArtwork(creature,sharing){
  // Report the resting SVG footprint in AppKit points. Transient shell
  // animations and effects should never push the saved perch around.
- const key=[creature.job,creature.mood==='recovering',following,sharing,innerWidth,innerHeight].join(':');
+ const key=[creature.job,creature.mood==='recovering',following,sharing,petScale,innerWidth,innerHeight].join(':');
  if(key===artworkKey)return;
  const svg=$('shell').firstElementChild;
  const art=svg.getBBox(),view=svg.viewBox.baseVal;
@@ -106,6 +135,12 @@ function reportArtwork(creature,sharing){
  const scale=Math.min(box.width/view.width,box.height/view.height);
  const left=box.left+(box.width-view.width*scale)/2;
  const top=box.top+(box.height-view.height*scale)/2;
+ if(resizeDirections){
+  const x=left+(art.x+art.width*(resizeDirections.x>0?.78:.22))*scale;
+  const y=top+(art.y+art.height*(resizeDirections.y>0?.25:.75))*scale;
+  resizeHandle.style.left=`${Math.max(0, Math.min(innerWidth-32,x-16))}px`;
+  resizeHandle.style.top=`${Math.max(0, Math.min(innerHeight-32,y-16))}px`;
+ }
  artworkKey=key;
  post('artwork',{
   x:left+art.x*scale-1,
@@ -130,9 +165,13 @@ function setPaused(value){
  $('pause').setAttribute('aria-pressed',String(value));
  $('pause').textContent=value?'▷':'Ⅱ';
 }
-const menuControls=new Set(['change','nap','comfort','snack-toy','invite-toy','replay-egg','sound','pin']);
+const menuControls=new Set(['change','motion','park','nap','comfort','snack-toy','invite-toy','replay-egg','sound','pin']);
 window.__petNative=(event,value)=>{
  if(event==='fortune')playEgg('fortune',value);
+ if(event==='visible-area'){
+  visibleInsets=value;
+  document.body.style.setProperty('--snack-side',value.right>value.left?' -1':' 1');
+ }
  if(event==='pointer-motion'){
   chase=stepChase(chase,{now:performance.now(),...value,active:canChase()});
   post('follow-tick',{allowed:canChase()&&chase.phase==='chase'});
@@ -140,7 +179,7 @@ window.__petNative=(event,value)=>{
  }
  if(event==='following'){
   chase=createChase();following=value;idleSince=performance.now();resetStay(idleSince);
-  if(value){endEgg();invitation.cancel();parked=false;}
+  if(value){setResizeMode(null);endEgg();invitation.cancel();parked=false;}
   document.body.classList.toggle('following',value);
   artworkKey='';
   $('follow').setAttribute('aria-pressed',String(value));
@@ -148,17 +187,31 @@ window.__petNative=(event,value)=>{
   $('follow').title=value?'停在原處':'跟隨游標';
   $('follow').textContent=value?'⌖':'◎';
  }
- if(event==='toolbar'){
-  if(value!==null)controls.style.top=`${value}px`;
-  controls.hidden=value===null;
+ if(event==='pet-menu'){
+  if(value){
+   petMenu.style.left=`${value.x}px`;
+   petMenu.style.top=`${value.y}px`;
+  }
+  petMenu.hidden=!value;
  }
+ if(event==='resize-mode')setResizeMode(value);
+ if(event==='pat')interact('pet');
  if(event==='follow-moving')followMoving=value;
- if(event==='visible'){nativeVisible=value;idleSince=performance.now();resetStay(idleSince);if(!value){endEgg();invitation.cancel();}}
+ if(event==='visible'){nativeVisible=value;idleSince=performance.now();resetStay(idleSince);if(!value){setResizeMode(null);endEgg();invitation.cancel();}}
  if(event==='command'&&menuControls.has(value)){
   if(egg?.kind==='fortune')endEgg();
   $(value).click();
  }
  if(event==='pause')setPaused(value);
+ if(event==='click-through'){clickThrough=value;if(value)setResizeMode(null);}
+ if(event==='pet-scale'){
+  petScale=value;
+  document.body.style.setProperty('--pet-scale',String(value));
+  const percent=Math.round(value*100);
+  resizeHandle.setAttribute('aria-valuenow',String(percent));
+  resizeHandle.setAttribute('aria-valuetext',percent+'%');
+ }
+ if(event==='quiet-desk')quietDesk=value;
  if(event==='save-error')$('save-alert').hidden=false;
  if(event==='save-ok')$('save-alert').hidden=true;
 };
@@ -177,7 +230,7 @@ function render(){
  const pose=visitor?snackFace(c.id,visitor.id,elapsed,-1):null;
  const emotion=petEmotion(c,{phase,parked,snack:pose?.expression==='happy',
   reaction:now<reactionUntil?reaction:'',startled:now<startleUntil});
- const stayPose=staying()&&!paused&&!dragging&&!invitation.active&&!snackToy.active&&
+ const stayPose=staying()&&!paused&&!dragging&&!resizeGesture&&!invitation.active&&!snackToy.active&&
   c.mood==='content'&&c.activity===null&&!parked
   ? (touchPose&&touchPose.until>now?touchPose:idlePose.active) : null;
  const expression=pose?.expression??stayPose?.face??(invitation.active?(invitation.phase==='playing'?'happy':'curious'):emotion.face);
@@ -250,6 +303,7 @@ if(native){
 }
 document.addEventListener('keydown',e=>{
  if(e.key!=='Escape')return;
+ if(resizeDirections){setResizeMode(null);return;}
  if(egg)endEgg();
  else if(invitation.active)invitation.cancel();
  else if(native)post('follow',{value:false});
@@ -290,6 +344,55 @@ $('motion').addEventListener('click',()=>{parked=false;motion=motion==='crawl'?'
 $('sound').addEventListener('click',async()=>{try{await voice.enable(!voice.enabled);$('sound').textContent=voice.enabled?'♪':'♩̸';$('sound').setAttribute('aria-pressed',String(voice.enabled));$('sound').setAttribute('aria-label',voice.enabled?'關閉音效':'開啟音效');post('sound',{value:voice.enabled});if(voice.enabled)voice.play('happy',selected().id);}catch{$('sound').textContent='♩̸';}});
 $('pin').addEventListener('click',()=>{pin=!pin;$('pin').setAttribute('aria-pressed',String(pin));post('pin',{value:pin});});
 $('close').addEventListener('click',()=>{if(native)post('hide');else setPaused(!paused);});
+if(native){
+ const handle=resizeHandle;
+ const openMenu=()=>{
+  if(!egg && !clickThrough)post('pet-menu-open',{replay:!$('replay-egg').hidden});
+ };
+ petMenu.addEventListener('click',openMenu);
+ creatureButton.addEventListener('contextmenu',event=>{
+  event.preventDefault();
+  openMenu();
+ });
+ creatureButton.addEventListener('keydown',event=>{
+  if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){
+   event.preventDefault();
+   openMenu();
+  }
+ });
+ const resize=scale=>post('pet-scale',{scale});
+ handle.addEventListener('pointerdown',event=>{
+  if(event.button!==0||following||egg||!resizeDirections)return;
+  handle.setPointerCapture(event.pointerId);
+  resizeGesture={id:event.pointerId,x:event.screenX,y:event.screenY,scale:petScale,horizontal:resizeDirections.x,vertical:resizeDirections.y};
+  reportPointerRegions();
+  invitation.cancel();
+  snackToy.cancel();
+ });
+ handle.addEventListener('pointermove',event=>{
+  if(resizeGesture?.id!==event.pointerId)return;
+  const dx=event.screenX-resizeGesture.x;
+  const dy=resizeGesture.y-event.screenY;
+  resize(resizeGesture.scale+(dx*resizeGesture.horizontal+dy*resizeGesture.vertical)/260);
+ });
+ const finishResize=event=>{
+  if(resizeGesture?.id!==event.pointerId)return;
+  resizeGesture=null;
+  reportPointerRegions();
+  post('pet-scale-end');
+ };
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(event,finishResize);
+ handle.addEventListener('dblclick',()=>{resize(1);post('pet-scale-end');});
+ handle.addEventListener('keydown',event=>{
+  const changes={ArrowLeft:petScale-.05,ArrowDown:petScale-.05,ArrowRight:petScale+.05,
+   ArrowUp:petScale+.05,Home:.45,End:1.8,Enter:1};
+  if(!Object.hasOwn(changes,event.key))return;
+  event.preventDefault();
+  resize(changes[event.key]);
+  post('pet-scale-end');
+ });
+}
+
 // A small pointer movement is still a tap. Only an intentional drag moves the native panel.
 let dragPoint=null;
 if(native){
@@ -297,20 +400,21 @@ if(native){
   if(event.button!==0||following||egg||dragPoint)return;
   suppressTap=false;
   dragPoint={id:event.pointerId,x:event.screenX,y:event.screenY};
+  reportPointerRegions();
   creatureButton.setPointerCapture(event.pointerId);
  });
  creatureButton.addEventListener('pointermove',event=>{
   if(dragPoint?.id!==event.pointerId)return;
   const dx=event.screenX-dragPoint.x,dy=event.screenY-dragPoint.y;
   if(!dragging&&Math.hypot(dx,dy)<6)return;
-  if(!dragging){dragging=true;suppressTap=true;invitation.cancel();snackToy.cancel();resetStay();}
+  if(!dragging){setResizeMode(null);dragging=true;suppressTap=true;invitation.cancel();snackToy.cancel();resetStay();}
   post('drag',{dx,dy});
   dragPoint={id:event.pointerId,x:event.screenX,y:event.screenY};
  });
  const finishDrag=event=>{
   if(dragPoint?.id!==event.pointerId)return;
   if(dragging){post('drag-end');resetStay();}
-  dragging=false;dragPoint=null;
+  dragging=false;dragPoint=null;reportPointerRegions();
  };
  for(const event of ['pointerup','pointercancel','lostpointercapture']){
   creatureButton.addEventListener(event,finishDrag);
@@ -346,6 +450,7 @@ const snackToy=installSnackToy({button:$('snack-toy'),surface:$('pet-world'),
 });
 const invitation=installToyInvitation({
  surface:$('pet-world'),trigger:$('invite-toy'),reduced,
+ position:native ? x=>Math.min(innerWidth-visibleInsets.right-19,Math.max(visibleInsets.left+19,x)) : undefined,
  eligible:()=>saveReady&&!egg&&!paused&&!following&&!cursorSkin?.enabled&&nativeVisible&&!document.hidden&&!dragging&&!parked&&!snackToy.active&&selected().mood==='content'&&selected().activity===null,
  sound:kind=>voice.play(kind,selected().id),
  settle:()=>native?resetStay():setParked(true)
@@ -388,7 +493,8 @@ if(!native)installPointerPlay({surface:$('pet-world'),enabled:()=>cursorSkin.ena
  move:(x,y)=>{browserPosition={x,y};},pose:phase=>{browserPhase=phase;},reset:()=>{browserPosition=null;browserPhase='chase';}
 });
 function tick(now){
- invitation.update(now,!native&&now-idleSince>12000);
+ invitation.update(now,!quietDesk&&now-idleSince>12000);
+ if(native)reportPointerRegions();
  if(egg){renderEgg(now);requestAnimationFrame(tick);return;}
  const c=selected();
  const available=saveReady&&!invitation.active&&!parked&&!snackToy.active&&c.activity===null&&

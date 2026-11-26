@@ -1,6 +1,6 @@
 {
-  "name": "nurture-game",
-  "version": "0.12.0",
+  "name": "little-oddlings",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Free, open-source one-eyed companions in a tiny interactive habitat",
@@ -9,6 +9,7 @@
     "test": "node --test",
     "build": "node scripts/build.mjs",
     "preview": "node scripts/preview.mjs",
+    "desktop:package": "node scripts/build-desktop.mjs --zip",
     "desktop:build": "node scripts/build-desktop.mjs",
     "desktop": "node scripts/launch-desktop.mjs"
   },

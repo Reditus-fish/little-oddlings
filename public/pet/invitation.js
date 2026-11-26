@@ -9,7 +9,7 @@ export function toyPose(elapsed, nudgedAt = null, reduced = false) {
   if(elapsed<9200)return {phase:'waiting',position:.65,done:false};
   return {phase:elapsed<11200?'retrieving':'done',position:reduced?0:.65*(1-smooth((elapsed-9200)/2000)),done:elapsed>=11200};
 }
-export function installToyInvitation({surface,trigger,eligible,sound,settle,reduced}) {
+export function installToyInvitation({surface,trigger,eligible,sound,settle,reduced,position}) {
   const ball=document.createElement('button');
   ball.className='invitation-ball';ball.hidden=true;ball.innerHTML=toyArt;
   ball.setAttribute('aria-label','Nudge the toy back');surface.append(ball);
@@ -20,6 +20,7 @@ export function installToyInvitation({surface,trigger,eligible,sound,settle,redu
   trigger.addEventListener('click',()=>start(performance.now()));
   ball.addEventListener('click',()=>{if(started===null||nudgedAt!==null)return;nudgedAt=performance.now()-started;sound('happy');});
   return {
+    ball,
     get active(){return started!==null;},
     phase:'',
     cancel,
@@ -29,7 +30,8 @@ export function installToyInvitation({surface,trigger,eligible,sound,settle,redu
       if(started===null){this.phase='';return;}
       const pose=toyPose(now-started,nudgedAt,reduced.matches);
       this.phase=pose.phase;
-      ball.style.left=`${50+pose.position*30}%`;
+      const percent=50+pose.position*30;
+      ball.style.left=position?`${position(surface.clientWidth*percent/100)}px`:`${percent}%`;
       ball.style.transform=`translate(-50%,0) rotate(${reduced.matches?0:pose.position*360}deg)`;
       if(pose.done){const ignored=nudgedAt===null;cancel();this.phase='';if(ignored)settle();}
     }

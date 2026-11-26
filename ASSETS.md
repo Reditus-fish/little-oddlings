@@ -28,5 +28,5 @@ shared under MIT. It contains no spoken language, samples, or speech synthesis.
 The current concept-film export uses these cues and removes the earlier textual
 captions and title. Prior concept art remains archived as development history.
 
-The README banner and Easter egg still use the app's own SVG renderers. The
-fortune image is a screenshot of the macOS build with a colored background.
+The Windows notification-area icon uses the project’s Miso sticker, resized
+from the generated companion sticker artwork.
