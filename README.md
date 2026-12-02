@@ -3,7 +3,7 @@
   <h1>Little Oddlings</h1>
   <p>Three pocket-sized personalities for your macOS or Windows desktop.</p>
   <p><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a></p>
-  <p><a href="https://github.com/Reditus-fish/little-oddlings/releases/latest"><strong>Download v1.0.0 for macOS or Windows</strong></a> · <a href="#build-from-source">Build from source</a></p>
+  <p><a href="https://github.com/Reditus-fish/little-oddlings/releases/tag/v1.0.0"><strong>Download v1.0.0 for macOS or Windows</strong></a> · <a href="#build-from-source">Build from source</a></p>
 </div>
 
 ## Meet the Oddlings
@@ -39,6 +39,6 @@ npm run desktop
 
 Use `npm run desktop:build` to build the app without opening it. The app is built at `desktop-dist/Little Oddlings.app`. To try the browser preview, run `npm start` and open [the local pet page](http://127.0.0.1:4173/pet.html). Run `npm test` to check the project. [Desktop packaging and controls](docs/desktop-pet.md)
 
-Found a bug or have a favorite reaction? Open a GitHub issue and tell us which Oddling you were playing with. [Contribution guide](CONTRIBUTING.md)
+Found a bug or have a favorite reaction? Open a GitHub issue and tell us which Oddling you were playing with.
 
 [MIT License](LICENSE)

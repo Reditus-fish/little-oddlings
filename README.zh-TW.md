@@ -3,7 +3,7 @@
   <h1>Little Oddlings · 桌面小夥伴</h1>
   <p>三隻各有小脾氣的夥伴，住在你的 macOS 或 Windows 桌面上。</p>
   <p><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <strong>繁體中文</strong></p>
-  <p><a href="https://github.com/Reditus-fish/little-oddlings/releases/latest"><strong>下載 v1.0.0 macOS 或 Windows 版</strong></a> · <a href="#從原始碼建置">從原始碼建置</a></p>
+  <p><a href="https://github.com/Reditus-fish/little-oddlings/releases/tag/v1.0.0"><strong>下載 v1.0.0 macOS 或 Windows 版</strong></a> · <a href="#從原始碼建置">從原始碼建置</a></p>
 </div>
 
 ## 認識三隻小夥伴
@@ -39,6 +39,6 @@ npm run desktop
 
 若只想建置應用程式，可以執行 `npm run desktop:build`。 應用程式位於 `desktop-dist/Little Oddlings.app`。想在瀏覽器試試，可以執行 `npm start`，再開啟[本機寵物頁面](http://127.0.0.1:4173/pet.html)。執行 `npm test` 可跑測試。
 
-發現問題，或特別喜歡某個反應？歡迎在 GitHub 開一個 Issue，告訴我們當時在陪哪一隻玩。 [貢獻指南](CONTRIBUTING.md)
+發現問題，或特別喜歡某個反應？歡迎在 GitHub 開一個 Issue，告訴我們當時在陪哪一隻玩。
 
 [MIT 授權條款](LICENSE)
